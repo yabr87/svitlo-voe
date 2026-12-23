@@ -15,6 +15,11 @@ const context = await chromium.launchPersistentContext(dir+'profile', {
 });
 try {
   const page = context.pages()[0] ?? await context.newPage();
+  page.on('response', response => {
+    if (response.request().resourceType() !== 'document' || response.frame() !== page.mainFrame()) return;
+    const challenge = response.headers()['cf-mitigated'] === 'challenge';
+    console.log('Main document HTTP', response.status(), 'Cloudflare challenge:', challenge);
+  });
   await page.goto(url, { waitUntil:'domcontentloaded', timeout:30000 });
   const deadline = Date.now() + (interactive ? 180000 : 45000);
   let warned = false;
@@ -46,11 +51,16 @@ try {
     }
     await page.waitForTimeout(1000);
   }
-  if (Date.now() >= deadline) throw Error('Timed out');
+  if (Date.now() >= deadline) {
+    const title = await page.title();
+    console.log('Verification title:', /just a moment|security verification|перевірка безпеки/i.test(title),
+      'Account field:', await page.locator('#gpvValue').count(),
+      'Form:', await page.locator('#gpvForm').count());
+    throw Error('Timed out');
+  }
 } catch {
   console.error('No verified result. Previous file preserved. Try node worker/run.mjs --interactive locally.');
   process.exitCode=1;
 } finally {
   await context.close();
 }
-
