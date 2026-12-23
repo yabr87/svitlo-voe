@@ -1,0 +1,12 @@
+node_modules/
+worker/private/
+.env*
+*.jks
+*.keystore
+android/build/
+.gradle/
+outputs/
+android-tools/
+*.apk
+*.idsig
+android/local.ps1
